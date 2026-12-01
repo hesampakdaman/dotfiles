@@ -613,11 +613,35 @@ Global excludes, referenced by =core.excludesfile=.
       hl.exec_cmd("notify-send -r 991 -t 1000 'Layout' '" .. layout .. "'")
   end)
 
+  -- Focus an app's window on any workspace, launching it if none is open.
+  -- When it already has focus, cycle to its next window.
+  local function focus_or_launch(class, cmd)
+      return function()
+          local matches = {}
+          for _, w in ipairs(hl.get_windows()) do
+              if w.class == class then matches[#matches + 1] = w end
+          end
+          if #matches == 0 then
+              hl.exec_cmd(cmd)
+              return
+          end
+          local active, target = hl.get_active_window(), matches[1]
+          for i, w in ipairs(matches) do
+              if active and w.address == active.address then
+                  target = matches[i % #matches + 1]
+              end
+          end
+          hl.dispatch(hl.dsp.focus({ window = target }))
+      end
+  end
+
   -- Apps
   hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(editor))
-  hl.bind(mainMod .. " + B", hl.dsp.exec_cmd("foliate"))
-  hl.bind(mainMod .. " + C", hl.dsp.window.center())
-  hl.bind(mainMod .. " + F", hl.dsp.exec_cmd(browser))
+  hl.bind(mainMod .. " + B", focus_or_launch("com.github.johnfactotum.Foliate", "foliate"))
+  hl.bind(mainMod .. " + C", focus_or_launch("com.anthropic.Claude", "claude-desktop"))
+  hl.bind(mainMod .. " + SHIFT + C", hl.dsp.window.center())
+  hl.bind(mainMod .. " + F", focus_or_launch("zen", browser))
+  hl.bind(mainMod .. " + SHIFT + F", hl.dsp.exec_cmd(browser))
   hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(terminal))
   hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(editor .. " -F '((name . \"eshell-popup\"))' -e '(eshell)'"))
   hl.bind(mainMod .. " + D", hl.dsp.window.close())
