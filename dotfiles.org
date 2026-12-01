@@ -898,6 +898,9 @@ On AC, closing the lid locks instead of suspending (=HandleLidSwitchExternalPowe
   [templates.ashell]
   input_path = "./ashell.toml"
   output_path = "~/.config/ashell/config.toml"
+  # ashell reloads its config on change, but at login it can start just
+  # before matugen writes and miss the write, keeping the old mode.
+  post_hook = "systemctl --user restart ashell.service"
 
   [templates.darkman]
   input_path = "./darkman"
