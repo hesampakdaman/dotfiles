@@ -639,7 +639,7 @@ Global excludes, referenced by =core.excludesfile=.
   hl.bind(mainMod .. " + A", hl.dsp.exec_cmd(editor))
   hl.bind(mainMod .. " + B", focus_or_launch("com.github.johnfactotum.Foliate", "foliate"))
   hl.bind(mainMod .. " + C", focus_or_launch("com.anthropic.Claude", "claude-desktop"))
-  hl.bind(mainMod .. " + SHIFT + C", hl.dsp.window.center())
+  hl.bind(mainMod .. " + SHIFT + V", hl.dsp.window.center())
   hl.bind(mainMod .. " + F", focus_or_launch("zen", browser))
   hl.bind(mainMod .. " + SHIFT + F", hl.dsp.exec_cmd(browser))
   hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(terminal))
