@@ -48,10 +48,9 @@ We use =noweb yes= to insert =<<ashell-colors>==.
   # Workspaces 1-6 belong to an app (`apps` in hyprland.lua) and show its
   # icon. Clicking goes to the workspace, and Hyprland starts the app there
   # if it is empty; right-click opens another window of the app, and
-  # scrolling steps through workspaces. Workspaces in use above 6 follow as
-  # numbers. hyprland.lua adds MoreWorkspaces to the group only while there
-  # are any (empty, it would still take space), and colours the active
-  # button by appending a style to this file.
+  # scrolling steps through workspaces. Workspaces 7-10 follow as numbered
+  # buttons, which hyprland.lua adds to the group only while they exist. It
+  # also colours the active button by appending a style to this file.
 
   [[CustomModule]]
   name = "Emacs"
@@ -102,9 +101,32 @@ We use =noweb yes= to insert =<<ashell-colors>==.
   on_scroll_down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
 
   [[CustomModule]]
-  name = "MoreWorkspaces"
-  type = "Text"
-  listen_cmd = "~/.local/bin/workspace-watch 6"
+  name = "Ws7"
+  icon = "󰲭"
+  command = "hyprctl dispatch 'hl.dsp.focus({ workspace = 7 })'"
+  on_scroll_up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'"
+  on_scroll_down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
+
+  [[CustomModule]]
+  name = "Ws8"
+  icon = "󰲯"
+  command = "hyprctl dispatch 'hl.dsp.focus({ workspace = 8 })'"
+  on_scroll_up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'"
+  on_scroll_down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
+
+  [[CustomModule]]
+  name = "Ws9"
+  icon = "󰲱"
+  command = "hyprctl dispatch 'hl.dsp.focus({ workspace = 9 })'"
+  on_scroll_up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'"
+  on_scroll_down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
+
+  [[CustomModule]]
+  name = "Ws10"
+  icon = "󰿭"
+  command = "hyprctl dispatch 'hl.dsp.focus({ workspace = 10 })'"
+  on_scroll_up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'"
+  on_scroll_down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
 
   [appearance]
   font_name = "<<font>>"
@@ -718,12 +740,11 @@ Global excludes, referenced by =core.excludesfile=.
   end
 
   -- ashell styles a module only through its config file, which it reloads
-  -- on change. So colour the active workspace's button (the app's, or the
-  -- numbers after them for workspaces above 6) by rewriting a style table
+  -- on change. So colour the active workspace's button (an app's, or a
+  -- numbered one for workspaces 7-10) by rewriting a style table
   -- at the end of that file. Inside a group ashell only applies text colour
-  -- and size, so a background chip isn't possible. The numbers' module is
-  -- in the bar only while a workspace above 6 exists, since even empty it
-  -- pads the group.
+  -- and size, so a background chip isn't possible. Workspaces 7-10 get a
+  -- numbered button only while they exist.
   -- Global so matugen can reapply it after regenerating the file.
   local ashell_config = os.getenv("HOME") .. "/.config/ashell/config.toml"
   local highlight_marker = "\n# active workspace, written by hyprland.lua\n"
@@ -731,14 +752,16 @@ Global excludes, referenced by =core.excludesfile=.
   for name, a in pairs(apps) do
       button_of[a.workspace] = name:gsub("^%l", string.upper)
   end
+  for id = 7, 10 do button_of[id] = "Ws" .. id end
 
-  -- "#rrggbb" with its HSL saturation set to SAT. matugen's primary is
-  -- muted when the wallpaper is, too faint to tell on a thin icon.
-  local function saturate(hex, sat)
+  -- "#rrggbb" at full HSL saturation, its lightness kept between 0.40 and
+  -- 0.62. matugen's primary is muted when the wallpaper is, and very light
+  -- in dark mode, either way too faint to tell on a thin icon.
+  local function vivid(hex)
       local n = tonumber(hex:sub(2), 16)
       local r, g, b = (n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255
       local max, min = math.max(r, g, b), math.min(r, g, b)
-      local l, h = (max + min) / 2, 0
+      local l, h = math.min(math.max((max + min) / 2, 0.40), 0.62), 0
       if max ~= min then
           local d = max - min
           if max == r then h = (g - b) / d % 6
@@ -746,7 +769,7 @@ Global excludes, referenced by =core.excludesfile=.
           else h = (r - g) / d + 4 end
           h = h / 6
       end
-      local q = l < 0.5 and l * (1 + sat) or l + sat - l * sat
+      local q = l < 0.5 and l * 2 or 1
       local p = 2 * l - q
       local function channel(t)
           t = t % 1
@@ -762,26 +785,27 @@ Global excludes, referenced by =core.excludesfile=.
   function ashell_highlight()
       local ws = hl.get_active_workspace()
       local id = ws and ws.id or 0
-      local active = id > 6 and "MoreWorkspaces" or button_of[id]
+      local active = button_of[id]
 
       local f = io.open(ashell_config)
       if not f then return end
       local old = f:read("a")
       f:close()
       local cut = old:find(highlight_marker, 1, true)
-      local config = (cut and old:sub(1, cut - 1) or old):gsub(', "MoreWorkspaces"', "")
+      local config = (cut and old:sub(1, cut - 1) or old):gsub(', "Ws%d+"', "")
+      local numbered = {}
       for _, w in ipairs(hl.get_workspaces()) do
-          if w.id > 6 then
-              config = config:gsub('(\ncenter = %[ %[[^\n]-) %] %]',
-                  '%1, "MoreWorkspaces" ] ]', 1)
-              break
-          end
+          if w.id >= 7 and w.id <= 10 then numbered[#numbered + 1] = w.id end
       end
+      table.sort(numbered)
+      local extra = ""
+      for _, n in ipairs(numbered) do extra = extra .. ', "Ws' .. n .. '"' end
+      config = config:gsub('(\ncenter = %[ %[[^\n]-) %] %]', '%1' .. extra .. ' ] ]', 1)
       local primary = config:match('%[appearance%.primary_color%]%s*base = "(#%x+)"')
       if active and primary then
           config = config .. highlight_marker ..
               "[appearance.modules.custom." .. active .. "]\n" ..
-              'text_color = "' .. saturate(primary, 0.75) .. '"\n'
+              'text_color = "' .. vivid(primary) .. '"\n'
       end
       if config == old then return end
       f = io.open(ashell_config, "w")
@@ -1529,9 +1553,14 @@ firewalld's default =public= zone blocks both discovery (mDNS) and the speaker's
                    (shell-quote-argument (hesam-home-wifi))))))
 #+end_src
 ** raop
+AirPlay 1 streams over UDP, and PipeWire's sender doesn't resend lost packets. The default 250 ms buffer runs dry on Wi-Fi hiccups and the speaker drops out, so the buffer is 2 s. Audio lags video by that much, which doesn't matter for music.
 #+begin_src conf :tangle ~/.config/pipewire/pipewire.conf.d/raop.conf
   context.modules = [
-    { name = libpipewire-module-raop-discover }
+    { name = libpipewire-module-raop-discover
+      args = {
+        raop.latency.ms = 2000
+      }
+    }
   ]
 #+end_src
 ** wireplumber
@@ -1961,32 +1990,6 @@ Switch the active Wi-Fi connection between bands. NetworkManager prefers 6 GHz e
   [ -n "$1" ] && nmcli con up "$con" >/dev/null && sleep 2
   iw dev "$dev" link | grep -E 'Connected|freq|signal|rx bitrate'
 #+end_src
-** workspace watch
-The =listen_cmd= behind the numbers after ashell's workspace buttons (see [[*config][ashell config]]). =workspace-watch N= lists the workspaces in use above N as Waybar-style JSON, once at start and again whenever Hyprland creates, destroys or moves a workspace.
-#+begin_src bash :tangle ~/.local/bin/workspace-watch :shebang "#!/bin/bash"
-  sock="$XDG_RUNTIME_DIR/hypr/$HYPRLAND_INSTANCE_SIGNATURE/.socket2.sock"
-
-  render() {
-      hyprctl -j workspaces | jq -c --argjson n "$1" '
-          [.[].id | select(. > $n)] | sort | map(tostring)
-          | {text: join(" "), alt: ""}'
-  }
-
-  # Print only on change.
-  last=
-  update() {
-      local out
-      out=$(render "$1")
-      [ "$out" = "$last" ] || { echo "$out"; last=$out; }
-  }
-
-  update "$1"
-  socat -U - UNIX-CONNECT:"$sock" | while read -r line; do
-      case $line in
-          createworkspace*|destroyworkspace*|moveworkspace*) update "$1" ;;
-      esac
-  done
-#+end_src
 * packages
 #+begin_src emacs-lisp
   (system-pkg awww)
@@ -2007,7 +2010,6 @@ The =listen_cmd= behind the numbers after ashell's workspace buttons (see [[*con
   (system-pkg satty)
   (system-pkg slack-desktop :exe slack)
   (system-pkg slurp)
-  (system-pkg socat)
   (system-pkg swayosd :exe swayosd-client)
   (system-pkg wl-clipboard :exe wl-copy)
   (system-pkg zoxide)
