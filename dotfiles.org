@@ -26,10 +26,9 @@ Values shared by several configs, inserted with noweb (=<<font>>=, =<<editor>>=,
   ghostty
 #+end_src
 * ashell
-=ashell-git= until the Hyprland 0.57 workspace fix ([[https://github.com/MalpenZibo/ashell/issues/1118][#1118]]) is in a
-release (after 0.11.0); then switch back to =ashell=.
+=ashell-bin= is prebuilt, so updates skip the Rust build.
 #+begin_src emacs-lisp
-  (system-pkg ashell-git
+  (system-pkg ashell-bin
     :exe ashell
     :setup
     ((:unless (system-pkg-unit-enabled-p "ashell.service")
@@ -2009,7 +2008,7 @@ The =listen_cmd= behind the numbers after ashell's workspace buttons (see [[*con
   (system-pkg slack-desktop :exe slack)
   (system-pkg slurp)
   (system-pkg socat)
-  (system-pkg swayosd-git :exe swayosd-client)
+  (system-pkg swayosd :exe swayosd-client)
   (system-pkg wl-clipboard :exe wl-copy)
   (system-pkg zoxide)
 #+end_src
