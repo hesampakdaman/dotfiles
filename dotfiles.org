@@ -116,7 +116,7 @@ We use =noweb yes= to insert =<<ashell-colors>==.
   backdrop = 0.2
 
   [tempo]
-  clock_format = "%a %d %b %R"
+  clock_format = "%d %b %R"
   weather_location = { City = "Stockholm" }
   weather_indicator = "Icon"
 
