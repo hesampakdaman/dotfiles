@@ -48,38 +48,58 @@ We use =noweb yes= to insert =<<ashell-colors>==.
 
   # Workspaces 1-6 belong to an app (`apps` in hyprland.lua) and show its
   # icon. Clicking goes to the workspace, and Hyprland starts the app there
-  # if it is empty. Workspaces in use above 6 follow as numbers. hyprland.lua
-  # colours the active one by appending a style to this file.
+  # if it is empty; right-click opens another window of the app, and
+  # scrolling steps through workspaces. Workspaces in use above 6 follow as
+  # numbers. hyprland.lua colours the active one by appending a style to
+  # this file.
 
   [[CustomModule]]
   name = "Emacs"
   icon = ""
   command = "hyprctl dispatch 'hl.dsp.focus({ workspace = 1 })'"
+  on_right_click = "hyprctl eval 'new_window(\"emacs\")'"
+  on_scroll_up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'"
+  on_scroll_down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
 
   [[CustomModule]]
   name = "Claude"
   icon = "󰛄"
   command = "hyprctl dispatch 'hl.dsp.focus({ workspace = 2 })'"
+  on_right_click = "hyprctl eval 'new_window(\"claude\")'"
+  on_scroll_up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'"
+  on_scroll_down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
 
   [[CustomModule]]
   name = "Zen"
   icon = "󰖟"
   command = "hyprctl dispatch 'hl.dsp.focus({ workspace = 3 })'"
+  on_right_click = "hyprctl eval 'new_window(\"zen\")'"
+  on_scroll_up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'"
+  on_scroll_down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
 
   [[CustomModule]]
   name = "Slack"
   icon = "󰒱"
   command = "hyprctl dispatch 'hl.dsp.focus({ workspace = 4 })'"
+  on_right_click = "hyprctl eval 'new_window(\"slack\")'"
+  on_scroll_up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'"
+  on_scroll_down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
 
   [[CustomModule]]
   name = "Jellyfin"
   icon = "󰔂"
   command = "hyprctl dispatch 'hl.dsp.focus({ workspace = 5 })'"
+  on_right_click = "hyprctl eval 'new_window(\"jellyfin\")'"
+  on_scroll_up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'"
+  on_scroll_down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
 
   [[CustomModule]]
   name = "Foliate"
   icon = "󰗚"
   command = "hyprctl dispatch 'hl.dsp.focus({ workspace = 6 })'"
+  on_right_click = "hyprctl eval 'new_window(\"foliate\")'"
+  on_scroll_up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'"
+  on_scroll_down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
 
   [[CustomModule]]
   name = "MoreWorkspaces"
@@ -690,6 +710,13 @@ Global excludes, referenced by =core.excludesfile=.
       return function() open_app(name) end
   end
 
+  -- Launch another window of an app (a Zen window, an Emacs frame) even
+  -- when one is open. Global for the right-click on ashell's buttons:
+  -- hyprctl eval 'new_window("zen")'
+  function new_window(name)
+      hl.exec_cmd(apps[name].cmd)
+  end
+
   -- ashell styles a module only through its config file, which it reloads
   -- on change. So colour the active workspace's button (the app's, or the
   -- numbers after them for workspaces above 6) by rewriting a style table
@@ -763,6 +790,8 @@ Global excludes, referenced by =core.excludesfile=.
   hl.bind(mainMod .. " + C", app("claude"))
   hl.bind(mainMod .. " + SHIFT + V", hl.dsp.window.center())
   hl.bind(mainMod .. " + F", app("zen"))
+  hl.bind(mainMod .. " + M", app("jellyfin"))
+  hl.bind(mainMod .. " + S", app("slack"))
   hl.bind(mainMod .. " + SHIFT + F", hl.dsp.exec_cmd(browser))
   hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(terminal))
   hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(editor .. " -F '((name . \"eshell-popup\"))' -e '(eshell)'"))
@@ -771,11 +800,10 @@ Global excludes, referenced by =core.excludesfile=.
   hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
   hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
 
-  -- Screenshot. Esc in slurp cancels instead of capturing nothing.
-  -- --input-scale 1: satty 0.23.0 panics when it auto-zooms a small capture
-  -- 5x or more (Satty-org/Satty#848); drop it once a release has the fix.
+  -- Screenshot of a region, annotated in satty (see its config). Esc in
+  -- slurp cancels instead of capturing nothing.
   hl.bind(mainMod .. " + SHIFT + CTRL + P", hl.dsp.exec_cmd(
-      'g=$(slurp) && grim -g "$g" - | satty --filename - --input-scale 1'))
+      'mkdir -p ~/Pictures/Screenshots && g=$(slurp) && grim -g "$g" - | satty --filename -'))
 
   -- Focus via emacs (windmove inside emacs, else hyprland)
   hl.bind(mainMod .. " + H", hl.dsp.exec_cmd("emacsclient -e \"(hesam-hyprland-windmove 'left)\""))
@@ -1754,6 +1782,19 @@ Without =wireless-regdb= the kernel can't load =regulatory.db= and falls back to
                 (ignore-errors (insert-file-contents "/etc/conf.d/wireless-regdom"))
                 (re-search-forward "^WIRELESS_REGDOM=\"SE\"" nil t))
       :run "sudo sed -i 's/^#WIRELESS_REGDOM=\"SE\"/WIRELESS_REGDOM=\"SE\"/' /etc/conf.d/wireless-regdom")))
+#+end_src
+* satty
+Screenshot annotator behind the screenshot bind (see [[*hyprland][hyprland]]). Enter copies the screenshot, saves it to =~/Pictures/Screenshots= and closes; Ctrl+C copies and closes.
+#+begin_src toml :tangle ~/.config/satty/config.toml
+  [general]
+  # satty 0.23.0 panics when it auto-zooms a small capture 5x or more
+  # (Satty-org/Satty#848); drop this once a release has the fix.
+  input-scale = 1.0
+  # Only chrono's valid specifiers: an invalid one panics on save (#91).
+  output-filename = "~/Pictures/Screenshots/%Y-%m-%d_%H-%M-%S.png"
+  copy-command = "wl-copy"
+  actions-on-enter = ["save-to-clipboard", "save-to-file", "exit"]
+  early-exit = ["copy"]
 #+end_src
 * scripts
 ** check update
