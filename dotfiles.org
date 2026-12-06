@@ -43,15 +43,16 @@ We use =noweb yes= to insert =<<ashell-colors>==.
 
   [modules]
   left = [ "Tempo" ]
-  center = [ [ "Emacs", "Claude", "Zen", "Slack", "Jellyfin", "Foliate", "MoreWorkspaces" ] ]
+  center = [ [ "Emacs", "Claude", "Zen", "Slack", "Jellyfin", "Foliate" ] ]
   right = [ [ "Updates", "Settings" ] ]
 
   # Workspaces 1-6 belong to an app (`apps` in hyprland.lua) and show its
   # icon. Clicking goes to the workspace, and Hyprland starts the app there
   # if it is empty; right-click opens another window of the app, and
   # scrolling steps through workspaces. Workspaces in use above 6 follow as
-  # numbers. hyprland.lua colours the active one by appending a style to
-  # this file.
+  # numbers. hyprland.lua adds MoreWorkspaces to the group only while there
+  # are any (empty, it would still take space), and colours the active
+  # button by appending a style to this file.
 
   [[CustomModule]]
   name = "Emacs"
@@ -721,7 +722,9 @@ Global excludes, referenced by =core.excludesfile=.
   -- on change. So colour the active workspace's button (the app's, or the
   -- numbers after them for workspaces above 6) by rewriting a style table
   -- at the end of that file. Inside a group ashell only applies text colour
-  -- and size, so a background chip isn't possible.
+  -- and size, so a background chip isn't possible. The numbers' module is
+  -- in the bar only while a workspace above 6 exists, since even empty it
+  -- pads the group.
   -- Global so matugen can reapply it after regenerating the file.
   local ashell_config = os.getenv("HOME") .. "/.config/ashell/config.toml"
   local highlight_marker = "\n# active workspace, written by hyprland.lua\n"
@@ -767,7 +770,14 @@ Global excludes, referenced by =core.excludesfile=.
       local old = f:read("a")
       f:close()
       local cut = old:find(highlight_marker, 1, true)
-      local config = cut and old:sub(1, cut - 1) or old
+      local config = (cut and old:sub(1, cut - 1) or old):gsub(', "MoreWorkspaces"', "")
+      for _, w in ipairs(hl.get_workspaces()) do
+          if w.id > 6 then
+              config = config:gsub('(\ncenter = %[ %[[^\n]-) %] %]',
+                  '%1, "MoreWorkspaces" ] ]', 1)
+              break
+          end
+      end
       local primary = config:match('%[appearance%.primary_color%]%s*base = "(#%x+)"')
       if active and primary then
           config = config .. highlight_marker ..
@@ -782,6 +792,11 @@ Global excludes, referenced by =core.excludesfile=.
   end
 
   hl.on("workspace.active", ashell_highlight)
+  hl.on("workspace.created", ashell_highlight)
+  -- A removed workspace can still be listed while its event runs.
+  hl.on("workspace.removed", function()
+      hl.timer(ashell_highlight, { timeout = 100, type = "oneshot" })
+  end)
   ashell_highlight()
 
   -- Apps
