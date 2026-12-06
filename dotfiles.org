@@ -1130,8 +1130,10 @@ On AC, closing the lid locks instead of suspending (=HandleLidSwitchExternalPowe
   input_path = "./ashell.toml"
   output_path = "~/.config/ashell/config.toml"
   # ashell reloads its config on change, but at login it can start just
-  # before matugen writes and miss the write, keeping the old mode.
-  post_hook = "hyprctl eval 'ashell_highlight()'; systemctl --user restart ashell.service"
+  # before matugen writes and miss the write, keeping the old mode. So
+  # restart it only when it started within the last minute; later changes
+  # (a new wallpaper) reload in place without the bar blinking.
+  post_hook = '''hyprctl eval 'ashell_highlight()'; started=$(date -d "$(systemctl --user show -P ActiveEnterTimestamp ashell.service)" +%s); [ $(( $(date +%s) - started )) -lt 60 ] && systemctl --user restart ashell.service; true'''
 
   [templates.darkman]
   input_path = "./darkman"
