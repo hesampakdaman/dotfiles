@@ -42,9 +42,9 @@ We use =noweb yes= to insert =<<ashell-colors>==.
   position = "Bottom"
 
   [modules]
-  left = []
+  left = [ "Tempo" ]
   center = [ [ "Emacs", "Claude", "Zen", "Slack", "Jellyfin", "Foliate", "MoreWorkspaces" ] ]
-  right = [ "Tempo", [ "Updates", "Settings" ] ]
+  right = [ [ "Updates", "Settings" ] ]
 
   # Workspaces 1-6 belong to an app (`apps` in hyprland.lua) and show its
   # icon. Clicking goes to the workspace, and Hyprland starts the app there
