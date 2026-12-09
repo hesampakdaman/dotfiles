@@ -62,7 +62,7 @@ We use =noweb yes= to insert =<<ashell-colors>==.
 
   [[CustomModule]]
   name = "Claude"
-  icon = "󰛄"
+  icon = ""
   command = "hyprctl dispatch 'hl.dsp.focus({ workspace = 2 })'"
   on_right_click = "hyprctl eval 'new_window(\"claude\")'"
   on_scroll_up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'"
