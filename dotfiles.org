@@ -1852,6 +1852,41 @@ Screenshot annotator behind the screenshot bind (see [[*hyprland][hyprland]]). E
   actions-on-enter = ["save-to-clipboard", "save-to-file", "exit"]
   early-exit = ["copy"]
 #+end_src
+* zen
+** user.js
+Zen follows the system colour scheme, which darkman publishes through the portal, only while these are =2= (auto). Picking Light or Dark in Zen's settings pins them, and Zen then ignores matugen. Zen applies =user.js= at every start, so a choice made in its settings lasts only until the next restart.
+#+begin_src js :tangle ~/.config/zen-browser/user.js
+  // 0 = dark, 1 = light, 2 = follow the system
+  user_pref("zen.view.window.scheme", 2);
+  user_pref("browser.theme.toolbar-theme", 2);
+  user_pref("browser.theme.content-theme", 2);
+#+end_src
+** profiles
+Profile directories have a random name per machine, so we can't tangle into them. Instead every profile listed in =profiles.ini= gets a =user.js= symlink to the file above. Zen keeps its profiles in =~/.zen=, or in =~/.config/zen= in newer versions. A profile's own =user.js= is left alone, with a warning.
+#+begin_src emacs-lisp
+  (defun hesam-zen--link-user-js ()
+    "Symlink the tangled user.js into every Zen profile."
+    (let ((target (expand-file-name "zen-browser/user.js" (xdg-config-home))))
+      (dolist (root (list (expand-file-name "~/.zen")
+                          (expand-file-name "zen" (xdg-config-home))))
+        (let ((ini (expand-file-name "profiles.ini" root)))
+          (when (file-exists-p ini)
+            (with-temp-buffer
+              (insert-file-contents ini)
+              (while (re-search-forward "^Path=\\(.+\\)$" nil t)
+                ;; An absolute Path= (IsRelative=0) ignores ROOT.
+                (let* ((dir (expand-file-name (match-string 1) root))
+                       (link (expand-file-name "user.js" dir))
+                       (current (file-symlink-p link)))
+                  (cond
+                   ((not (file-directory-p dir)))
+                   ((and current (string= (expand-file-name current dir) target)))
+                   ((or current (file-exists-p link))
+                    (display-warning 'zen (format "%s exists, not linking it" link)))
+                   (t (make-symbolic-link target link)))))))))))
+
+  (hesam-zen--link-user-js)
+#+end_src
 * scripts
 ** check update
 The script uses =checkupdates= from =pacman-contrib=; the timer runs it weekly.
