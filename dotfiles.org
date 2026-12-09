@@ -745,8 +745,12 @@ Global excludes, referenced by =core.excludesfile=.
   -- at the end of that file. Inside a group ashell only applies text colour
   -- and size, so a background chip isn't possible. Workspaces 7-10 get a
   -- numbered button only while they exist.
-  -- Global so matugen can reapply it after regenerating the file.
+  -- Global so matugen can reapply it after regenerating the file; matugen
+  -- passes "staged" to start from its staging file. ashell reloads on every
+  -- change and can catch a half-written file, so the result is renamed into
+  -- place rather than written over.
   local ashell_config = os.getenv("HOME") .. "/.config/ashell/config.toml"
+  local ashell_staged = os.getenv("HOME") .. "/.config/ashell/.config.toml.matugen"
   local highlight_marker = "\n# active workspace, written by hyprland.lua\n"
   local button_of = {} -- workspace id -> ashell button (Zen for zen)
   for name, a in pairs(apps) do
@@ -782,12 +786,13 @@ Global excludes, referenced by =core.excludesfile=.
       return string.format("#%02x%02x%02x", byte(h + 1 / 3), byte(h), byte(h - 1 / 3))
   end
 
-  function ashell_highlight()
+  function ashell_highlight(source)
       local ws = hl.get_active_workspace()
       local id = ws and ws.id or 0
       local active = button_of[id]
 
-      local f = io.open(ashell_config)
+      local staged = source == "staged"
+      local f = io.open(staged and ashell_staged or ashell_config)
       if not f then return end
       local old = f:read("a")
       f:close()
@@ -807,11 +812,13 @@ Global excludes, referenced by =core.excludesfile=.
               "[appearance.modules.custom." .. active .. "]\n" ..
               'text_color = "' .. vivid(primary) .. '"\n'
       end
-      if config == old then return end
-      f = io.open(ashell_config, "w")
+      if config == old and not staged then return end
+      local tmp = ashell_config .. ".tmp"
+      f = io.open(tmp, "w")
       if not f then return end
       f:write(config)
       f:close()
+      if os.rename(tmp, ashell_config) and staged then os.remove(ashell_staged) end
   end
 
   hl.on("workspace.active", ashell_highlight)
@@ -1128,12 +1135,16 @@ On AC, closing the lid locks instead of suspending (=HandleLidSwitchExternalPowe
 
   [templates.ashell]
   input_path = "./ashell.toml"
-  output_path = "~/.config/ashell/config.toml"
+  # ashell reloads its config whenever the file changes, and can read it
+  # half written, so matugen writes a staging file and ashell_highlight
+  # (hyprland.lua) adds the highlight and renames it into place in one go.
+  # If that didn't run (no Hyprland), the staging file is moved as is.
+  output_path = "~/.config/ashell/.config.toml.matugen"
   # ashell reloads its config on change, but at login it can start just
   # before matugen writes and miss the write, keeping the old mode. So
   # restart it only when it started within the last minute; later changes
   # (a new wallpaper) reload in place without the bar blinking.
-  post_hook = '''hyprctl eval 'ashell_highlight()'; started=$(date -d "$(systemctl --user show -P ActiveEnterTimestamp ashell.service)" +%s); [ $(( $(date +%s) - started )) -lt 60 ] && systemctl --user restart ashell.service; true'''
+  post_hook = '''hyprctl eval 'ashell_highlight("staged")'; s=~/.config/ashell/.config.toml.matugen; [ -e "$s" ] && mv -f "$s" ~/.config/ashell/config.toml; started=$(date -d "$(systemctl --user show -P ActiveEnterTimestamp ashell.service)" +%s); [ $(( $(date +%s) - started )) -lt 60 ] && systemctl --user restart ashell.service; true'''
 
   [templates.darkman]
   input_path = "./darkman"
