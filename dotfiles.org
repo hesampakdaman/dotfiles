@@ -1018,6 +1018,24 @@ Global excludes, referenced by =core.excludesfile=.
       idle_inhibit = "focus",
   })
 
+  -- Steam Big Picture opens as a tiled window: make it fullscreen. A
+  -- controller isn't input to Hyprland, so without the inhibit the screen
+  -- dims, locks and suspends mid-session. Proton games (steam_app_<id>)
+  -- get the same inhibit while focused; native games have their own
+  -- classes.
+  hl.window_rule({
+      name         = "steam-big-picture",
+      match        = { class = "steam", title = "Steam Big Picture Mode" },
+      fullscreen   = true,
+      idle_inhibit = "focus",
+  })
+
+  hl.window_rule({
+      name         = "steam-game-idle-inhibit",
+      match        = { class = "steam_app_\\d+" },
+      idle_inhibit = "focus",
+  })
+
   -- Opacity overrides
   hl.window_rule({
       name    = "mpv-opaque",
@@ -2138,6 +2156,7 @@ Switch the active Wi-Fi connection between bands. NetworkManager prefers 6 GHz e
   (system-pkg satty)
   (system-pkg slack-desktop :exe slack)
   (system-pkg slurp)
+  (system-pkg steam)
   (system-pkg swayosd :exe swayosd-client)
   (system-pkg wl-clipboard :exe wl-copy)
   (system-pkg zoxide)
