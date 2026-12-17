@@ -49,15 +49,16 @@ We use =noweb yes= to insert =<<ashell-colors>==.
 
   [modules]
   left = [ "Tempo" ]
-  center = [ [ "Emacs", "Claude", "Zen", "Slack", "Jellyfin", "Foliate" ] ]
+  center = [ [ "Emacs", "Claude", "Zen", "Slack", "Foliate" ] ]
   right = [ [ "Updates", "Settings" ] ]
 
-  # Workspaces 1-6 belong to an app (`apps` in hyprland.lua) and show its
-  # icon. Clicking goes to the workspace, and Hyprland starts the app there
-  # if it is empty; right-click opens another window of the app, and
-  # scrolling steps through workspaces. Workspaces 7-10 follow as numbered
-  # buttons, which hyprland.lua adds to the group only while they exist. It
-  # also colours the active button by appending a style to this file.
+  # Workspaces 1-6 can belong to an app (`add_app` in hyprland.lua) and
+  # show its icon. Clicking goes to the workspace, and Hyprland starts the
+  # app there if it is empty; right-click opens another window of the app,
+  # and scrolling steps through workspaces. Workspaces 7-10 follow as
+  # numbered buttons, only while they exist. hyprland.lua rewrites the
+  # group from its apps, adds the buttons of apps a machine.lua adds (e.g.
+  # Jellyfin on fibonacci) and colours the active button.
 
   [[CustomModule]]
   name = "Emacs"
@@ -88,14 +89,6 @@ We use =noweb yes= to insert =<<ashell-colors>==.
   icon = "󰒱"
   command = "hyprctl dispatch 'hl.dsp.focus({ workspace = 4 })'"
   on_right_click = "hyprctl eval 'new_window(\"slack\")'"
-  on_scroll_up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'"
-  on_scroll_down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
-
-  [[CustomModule]]
-  name = "Jellyfin"
-  icon = "󰔂"
-  command = "hyprctl dispatch 'hl.dsp.focus({ workspace = 5 })'"
-  on_right_click = "hyprctl eval 'new_window(\"jellyfin\")'"
   on_scroll_up = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e-1\" })'"
   on_scroll_down = "hyprctl dispatch 'hl.dsp.focus({ workspace = \"e+1\" })'"
 
@@ -784,22 +777,16 @@ Alacritty stays installed as a fallback terminal, with its default config.
       hl.exec_cmd("notify-send -r 991 -t 1000 'Layout' '" .. layout .. "'")
   end)
 
-  -- Apps that own a workspace, each with a button in ashell (keep its
-  -- workspace buttons in step). Those with a class are single
-  -- instance: open_app focuses their window on any workspace (cycling when
-  -- one already has focus) and launches only when none is open. Their
-  -- windows open on their workspace and can be moved from there, and
-  -- going to their workspace while it's empty starts them. Emacs only
-  -- gets the button: Hyprland starts on workspace 1, so launching it there
-  -- would open a frame at every login.
-  local apps = {
-      emacs    = { cmd = editor,                                                    workspace = 1 },
-      claude   = { cmd = "claude-desktop",   class = "com.anthropic.Claude",            workspace = 2 },
-      zen      = { cmd = browser,            class = "zen",                             workspace = 3 },
-      slack    = { cmd = "slack",            class = "Slack",                           workspace = 4 },
-      jellyfin = { cmd = "jellyfin-desktop", class = "org.jellyfin.JellyfinDesktop",    workspace = 5 },
-      foliate  = { cmd = "foliate",          class = "com.github.johnfactotum.Foliate", workspace = 6 },
-  }
+  -- Apps that own a workspace, each with a button in ashell and a key
+  -- (see `add_app'). Those with a class are single instance: open_app
+  -- focuses their window on any workspace (cycling when one already has
+  -- focus) and launches only when none is open. Their windows open on
+  -- their workspace and can be moved from there, and going to their
+  -- workspace while it's empty starts them. Emacs only gets the button:
+  -- Hyprland starts on workspace 1, so launching it there would open a
+  -- frame at every login.
+  local apps      = {}
+  local button_of = {} -- workspace id -> ashell button (Zen for zen)
 
   local function open_app(name)
       local app = apps[name]
@@ -828,6 +815,36 @@ Alacritty stays installed as a fallback terminal, with its default config.
       hl.exec_cmd(apps[name].cmd)
   end
 
+  -- Give app NAME workspace a.workspace, launched with a.cmd. Optional:
+  -- a.class (single instance, see above), a.key (SUPER + key opens it) and
+  -- a.icon, which makes ashell_highlight add its button to ashell's config
+  -- (the template has the shared apps' buttons). Global so machine.lua can
+  -- add apps that only that machine has.
+  function add_app(name, a)
+      apps[name] = a
+      button_of[a.workspace] = name:gsub("^%l", string.upper)
+      if a.class then
+          -- The window rule applies when a window opens, so it can be
+          -- moved afterwards.
+          hl.window_rule({
+              name      = name .. "-workspace",
+              match     = { class = a.class },
+              workspace = tostring(a.workspace),
+          })
+          hl.workspace_rule({
+              workspace        = tostring(a.workspace),
+              on_created_empty = a.cmd,
+          })
+      end
+      if a.key then hl.bind(mainMod .. " + " .. a.key, app(name)) end
+  end
+
+  add_app("emacs",   { cmd = editor,           workspace = 1, key = "A" })
+  add_app("claude",  { cmd = "claude-desktop", workspace = 2, key = "C", class = "com.anthropic.Claude" })
+  add_app("zen",     { cmd = browser,          workspace = 3, key = "F", class = "zen" })
+  add_app("slack",   { cmd = "slack",          workspace = 4, key = "S", class = "Slack" })
+  add_app("foliate", { cmd = "foliate",        workspace = 6, key = "B", class = "com.github.johnfactotum.Foliate" })
+
   -- ashell styles a module only through its config file, which it reloads
   -- on change. So colour the active workspace's button (an app's, or a
   -- numbered one for workspaces 7-10) by rewriting a style table
@@ -841,10 +858,6 @@ Alacritty stays installed as a fallback terminal, with its default config.
   local ashell_config = os.getenv("HOME") .. "/.config/ashell/config.toml"
   local ashell_staged = os.getenv("HOME") .. "/.config/ashell/.config.toml.matugen"
   local highlight_marker = "\n# active workspace, written by hyprland.lua\n"
-  local button_of = {} -- workspace id -> ashell button (Zen for zen)
-  for name, a in pairs(apps) do
-      button_of[a.workspace] = name:gsub("^%l", string.upper)
-  end
   for id = 7, 10 do button_of[id] = "Ws" .. id end
 
   -- "#rrggbb" at full HSL saturation, its lightness kept between 0.40 and
@@ -886,21 +899,45 @@ Alacritty stays installed as a fallback terminal, with its default config.
       local old = f:read("a")
       f:close()
       local cut = old:find(highlight_marker, 1, true)
-      local config = (cut and old:sub(1, cut - 1) or old):gsub(', "Ws%d+"', "")
-      local numbered = {}
-      for _, w in ipairs(hl.get_workspaces()) do
-          if w.id >= 7 and w.id <= 10 then numbered[#numbered + 1] = w.id end
+      local config = cut and old:sub(1, cut - 1) or old
+      -- the group: apps by workspace, then the numbered workspaces
+      local exists = {}
+      for _, w in ipairs(hl.get_workspaces()) do exists[w.id] = true end
+      local ids = {}
+      for id in pairs(button_of) do
+          if id < 7 or exists[id] then ids[#ids + 1] = id end
       end
-      table.sort(numbered)
-      local extra = ""
-      for _, n in ipairs(numbered) do extra = extra .. ', "Ws' .. n .. '"' end
-      config = config:gsub('(\ncenter = %[ %[[^\n]-) %] %]', '%1' .. extra .. ' ] ]', 1)
+      table.sort(ids)
+      local group = {}
+      for _, id in ipairs(ids) do group[#group + 1] = '"' .. button_of[id] .. '"' end
+      config = config:gsub('\ncenter = %[ %[[^\n]- %] %]',
+          '\ncenter = [ [ ' .. table.concat(group, ", ") .. ' ] ]', 1)
+      -- buttons of apps the template doesn't have, and the active style
+      local tail = ""
+      local names = {}
+      for name in pairs(apps) do names[#names + 1] = name end
+      table.sort(names)
+      for _, name in ipairs(names) do
+          local a, button = apps[name], button_of[apps[name].workspace]
+          if a.icon and not config:find('\nname = "' .. button .. '"\n', 1, true) then
+              local function focus(ws)
+                  return "\"hyprctl dispatch 'hl.dsp.focus({ workspace = " .. ws .. " })'\"\n"
+              end
+              tail = tail .. "\n[[CustomModule]]\n" ..
+                  'name = "' .. button .. '"\n' ..
+                  'icon = "' .. a.icon .. '"\n' ..
+                  "command = " .. focus(a.workspace) ..
+                  "on_right_click = \"hyprctl eval 'new_window(\\\"" .. name .. "\\\")'\"\n" ..
+                  "on_scroll_up = " .. focus('\\"e-1\\"') ..
+                  "on_scroll_down = " .. focus('\\"e+1\\"')
+          end
+      end
       local primary = config:match('%[appearance%.primary_color%]%s*base = "(#%x+)"')
       if active and primary then
-          config = config .. highlight_marker ..
-              "[appearance.modules.custom." .. active .. "]\n" ..
+          tail = tail .. "\n[appearance.modules.custom." .. active .. "]\n" ..
               'text_color = "' .. vivid(primary) .. '"\n'
       end
+      if tail ~= "" then config = config .. highlight_marker .. tail end
       if config == old and not staged then return end
       local tmp = ashell_config .. ".tmp"
       f = io.open(tmp, "w")
@@ -916,15 +953,8 @@ Alacritty stays installed as a fallback terminal, with its default config.
   hl.on("workspace.removed", function()
       hl.timer(ashell_highlight, { timeout = 100, type = "oneshot" })
   end)
-  ashell_highlight()
 
-  -- Apps
-  hl.bind(mainMod .. " + A", app("emacs"))
-  hl.bind(mainMod .. " + B", app("foliate"))
-  hl.bind(mainMod .. " + C", app("claude"))
-  hl.bind(mainMod .. " + F", app("zen"))
-  hl.bind(mainMod .. " + M", app("jellyfin"))
-  hl.bind(mainMod .. " + S", app("slack"))
+  -- Apps (their own keys are in `add_app' above)
   hl.bind(mainMod .. " + SHIFT + F", hl.dsp.exec_cmd(browser))
   hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(terminal))
   hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(editor .. " -F '((name . \"eshell-popup\"))' -e '(eshell)'"))
@@ -1009,22 +1039,6 @@ Alacritty stays installed as a fallback terminal, with its default config.
   ---- WINDOWS AND WORKSPACES ----
   --------------------------------
 
-  -- Each app's workspace (see `apps`). The window rule applies when a
-  -- window opens, so it can be moved afterwards.
-  for name, a in pairs(apps) do
-      if a.class then
-          hl.window_rule({
-              name      = name .. "-workspace",
-              match     = { class = a.class },
-              workspace = tostring(a.workspace),
-          })
-          hl.workspace_rule({
-              workspace        = tostring(a.workspace),
-              on_created_empty = a.cmd,
-          })
-      end
-  end
-
   -- Reading doesn't count as idle: no dimming, screen off or suspend
   -- while Foliate has focus.
   hl.window_rule({
@@ -1096,6 +1110,7 @@ Alacritty stays installed as a fallback terminal, with its default config.
   })
 
   optional("machine") -- machine-specific overrides (monitors, workspaces, gaps, input)
+  ashell_highlight()  -- after machine.lua, which can add apps
 #+end_src
 ** hyprlock
 #+begin_src conf :tangle ~/.config/hypr/hyprlock.conf :noweb yes

@@ -76,6 +76,12 @@ Monitors, workspaces, gaps and input, loaded by =optional("machine")= in =hyprla
       },
   })
 
+  -- Jellyfin is installed only here (see packages)
+  add_app("jellyfin", {
+      cmd = "jellyfin-desktop", workspace = 5, key = "M", icon = "󰔂",
+      class = "org.jellyfin.JellyfinDesktop",
+  })
+
   -- Send Emacs to a scratchpad and resize it there
   hl.bind(mainMod .. " + SHIFT + C", function()
       hl.dispatch(hl.dsp.window.float())
