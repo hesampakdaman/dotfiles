@@ -560,6 +560,73 @@ Global excludes, referenced by =core.excludesfile=.
   hl.env("BROWSER", browser)
   hl.env("dotfiles", os.getenv("HOME") .. "/dotfiles")
 
+  ------------------
+  ---- MONITORS ----
+  ------------------
+  -- Every monitor gets its scale from its pixel density, so the UI has
+  -- about the same physical size on any screen, also one we have no rule
+  -- for. A laptop panel is viewed closer, so it gets a denser target. A
+  -- rule with an explicit scale (e.g. in machine.lua) wins; a rule
+  -- without one keeps its mode and position and gets the scale filled in.
+  local targetPPI = { internal = 130, external = 110 }
+  local scales    = { 1, 1.25, 4 / 3, 1.5, 1.6, 1.75, 2, 2.5, 3 }
+
+  local function autoScale(m)
+      if m.physical_width <= 0 then return nil end -- unknown size, e.g. headless
+      local internal = m.name:find("^eDP") or m.name:find("^LVDS") or m.name:find("^DSI")
+      local target   = internal and targetPPI.internal or targetPPI.external
+      local ppi      = m.width / (m.physical_width / 25.4)
+      local function whole(x) return math.abs(x - math.floor(x + 0.5)) < 1e-3 end
+      local best
+      for _, s in ipairs(scales) do
+          -- the logical size must be whole pixels
+          if whole(m.width / s) and whole(m.height / s)
+              and (not best or math.abs(ppi / s - target) < math.abs(ppi / best - target)) then
+              best = s
+          end
+      end
+      return best
+  end
+
+  -- The rule with `scale' filled in from `m', or `spec' itself if it has
+  -- a scale already or `m' is unknown.
+  local function withScale(spec, m)
+      if spec.scale ~= nil and spec.scale ~= "auto" then return spec end
+      local s = m and autoScale(m)
+      if not s then return spec end
+      local scaled = { scale = s }
+      for k, v in pairs(spec) do
+          if k ~= "scale" then scaled[k] = v end
+      end
+      return scaled
+  end
+
+  local monitorRules = {} -- last rule per output, re-applied when it connects
+  local setMonitor   = hl.monitor
+
+  local function findMonitor(output)
+      for _, m in ipairs(hl.get_monitors({ all = true })) do
+          if m.name == output or "desc:" .. m.description == output then return m end
+      end
+  end
+
+  hl.monitor = function(spec)
+      monitorRules[spec.output] = spec
+      setMonitor(withScale(spec, findMonitor(spec.output)))
+  end
+
+  local function autoScaleMonitor(m)
+      local rule = monitorRules[m.name] or monitorRules["desc:" .. m.description]
+          or { output = m.name, mode = "preferred", position = "auto" }
+      local spec = withScale(rule, m)
+      if spec ~= rule and math.abs(m.scale - spec.scale) > 0.01 then setMonitor(spec) end
+  end
+
+  hl.on("monitor.added", autoScaleMonitor)
+  hl.on("config.reloaded", function()
+      for _, m in ipairs(hl.get_monitors()) do autoScaleMonitor(m) end
+  end)
+
   -----------------------
   ---- LOOK AND FEEL ----
   -----------------------
