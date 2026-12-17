@@ -16,6 +16,10 @@ Values shared by several configs, inserted with noweb (=<<font>>=, =<<editor>>=,
   JetBrainsMono Nerd Font
 #+end_src
 
+#+begin_src emacs-lisp
+  (system-pkg ttf-jetbrains-mono-nerd)
+#+end_src
+
 #+name: editor
 #+begin_src conf
   emacsclient -c
@@ -485,8 +489,10 @@ Global excludes, referenced by =core.excludesfile=.
   /target
 #+end_src
 * ghostty
+Alacritty stays installed as a fallback terminal, with its default config.
 #+begin_src emacs-lisp
   (system-pkg ghostty)
+  (system-pkg alacritty)
 #+end_src
 
 ** config
@@ -508,6 +514,9 @@ Global excludes, referenced by =core.excludesfile=.
 * hyprland
 #+begin_src emacs-lisp
   (system-pkg hyprland :exe Hyprland)
+  (system-pkg uwsm)
+  (system-pkg xdg-desktop-portal-hyprland)
+  (system-pkg qt6-wayland)
   (system-pkg hyprlock)
   (system-pkg hypridle
     :setup
@@ -1959,6 +1968,11 @@ Screenshot annotator behind the screenshot bind (see [[*hyprland][hyprland]]). E
   early-exit = ["copy"]
 #+end_src
 * zen
+Chromium stays installed as a fallback browser.
+#+begin_src emacs-lisp
+  (system-pkg zen-browser-bin :exe zen-browser)
+  (system-pkg chromium)
+#+end_src
 ** user.js
 Zen follows the system colour scheme, which darkman publishes through the portal, only while these are =2= (auto). Picking Light or Dark in Zen's settings pins them, and Zen then ignores matugen. Zen applies =user.js= at every start, so a choice made in its settings lasts only until the next restart.
 #+begin_src js :tangle ~/.config/zen-browser/user.js
@@ -2149,12 +2163,18 @@ Switch the active Wi-Fi connection between bands. NetworkManager prefers 6 GHz e
   (system-pkg awww)
   (system-pkg bat)
   (system-pkg brightnessctl)
+  (system-pkg calibre)
+  (system-pkg claude-desktop)
   (system-pkg cliphist)
   (system-pkg ddcutil)
   (system-pkg fastfetch)
+  (system-pkg foliate)
   (system-pkg fzf)
   (system-pkg go)
   (system-pkg grim)
+  (system-pkg jellyfin-desktop)
+  (system-pkg jellyfin-server :exe jellyfin)
+  (system-pkg jellyfin-web)
   (system-pkg jq)
   (system-pkg keychain)
   (system-pkg libnotify :exe notify-send)
@@ -2166,6 +2186,20 @@ Switch the active Wi-Fi connection between bands. NetworkManager prefers 6 GHz e
   (system-pkg slurp)
   (system-pkg steam)
   (system-pkg swayosd :exe swayosd-client)
+  (system-pkg typst)
   (system-pkg wl-clipboard :exe wl-copy)
+  (system-pkg yay)
   (system-pkg zoxide)
+#+end_src
+** Framework laptop
+Only on a Framework: =ectool= for the embedded controller, the fan control service with its tray UI, and the fingerprint reader.
+#+begin_src emacs-lisp
+  (when (string-prefix-p "Framework"
+                         (with-temp-buffer
+                           (insert-file-contents "/sys/class/dmi/id/sys_vendor")
+                           (buffer-string)))
+    (system-pkg fw-ectool-git :exe ectool)
+    (system-pkg fw-fanctrl-git :exe fw-fanctrl)
+    (system-pkg fw-fanctrl-ui-git)
+    (system-pkg fprintd))
 #+end_src
