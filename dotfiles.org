@@ -840,7 +840,16 @@ Global excludes, referenced by =core.excludesfile=.
   hl.bind(mainMod .. " + T", hl.dsp.exec_cmd(terminal))
   hl.bind(mainMod .. " + E", hl.dsp.exec_cmd(editor .. " -F '((name . \"eshell-popup\"))' -e '(eshell)'"))
   hl.bind(mainMod .. " + R", hl.dsp.exec_cmd(menu))
+
+  -- Window state: the plain key toggles, SHIFT is its gentler variant.
+  -- V floats, SHIFT + V centres the floating window. Z fills the screen,
+  -- SHIFT + Z maximizes but keeps the bar and gaps.
+  hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
+  hl.bind(mainMod .. " + SHIFT + V", hl.dsp.window.center())
+  hl.bind(mainMod .. " + Z", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
+  hl.bind(mainMod .. " + SHIFT + Z", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
   hl.bind(mainMod .. " + P", hl.dsp.window.pseudo())
+  hl.bind(mainMod .. " + D", hl.dsp.window.close())
 
   -- Screenshot of a region, annotated in satty (see its config). Esc in
   -- slurp cancels instead of capturing nothing.
@@ -974,16 +983,7 @@ Global excludes, referenced by =core.excludesfile=.
   hl.window_rule({
       name   = "waypaper",
       match  = { class = "waypaper" },
-
-  -- Window state: the plain key toggles, SHIFT is its gentler variant.
-  -- V floats, SHIFT + V centres the floating window. Z fills the screen,
-  -- SHIFT + Z maximizes but keeps the bar and gaps.
-  hl.bind(mainMod .. " + V", hl.dsp.window.float({ action = "toggle" }))
-  hl.bind(mainMod .. " + SHIFT + V", hl.dsp.window.center())
-  hl.bind(mainMod .. " + Z", hl.dsp.window.fullscreen({ mode = "fullscreen", action = "toggle" }))
-  hl.bind(mainMod .. " + SHIFT + Z", hl.dsp.window.fullscreen({ mode = "maximized", action = "toggle" }))
       float  = true,
-  hl.bind(mainMod .. " + D", hl.dsp.window.close())
       center = true,
       size   = { 800, 1000 },
   })
