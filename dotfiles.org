@@ -1228,7 +1228,9 @@ On AC, closing the lid locks instead of suspending (=HandleLidSwitchExternalPowe
 
   [config.wallpaper]
   set = true
-  command = "awww img {{ image }} --transition-type random --transition-duration 2.0"
+  # No transition: awww 0.12.1 sometimes drops an image sent with one (it
+  # exits 0 but keeps showing the old wallpaper), never one sent without.
+  command = "awww img {{ image }} --transition-type none"
   args = []
 
   [templates.ashell]
