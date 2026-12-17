@@ -27,12 +27,15 @@ Values shared by several configs, inserted with noweb (=<<font>>=, =<<editor>>=,
 #+end_src
 * ashell
 =ashell-bin= is prebuilt, so updates skip the Rust build.
+
+Custom module icons are drawn with the proportional =Symbols Nerd Font=. The config's icons aren't in the subset ashell bundles, so they come from the system font: without =ttf-nerd-fonts-symbols= fontconfig falls back to the patched =JetBrainsMono Nerd Font=, whose glyphs are clipped on the right and off centre (see [[https://github.com/MalpenZibo/ashell/pull/1195][ashell#1195]]).
 #+begin_src emacs-lisp
   (system-pkg ashell-bin
     :exe ashell
     :setup
     ((:unless (system-pkg-unit-enabled-p "ashell.service")
       :run "systemctl --user enable --now ashell.service")))
+  (system-pkg ttf-nerd-fonts-symbols)
 #+end_src
 ** config
 We use =noweb yes= to insert =<<ashell-colors>==.
