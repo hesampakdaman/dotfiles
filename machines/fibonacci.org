@@ -83,3 +83,12 @@ Monitors, workspaces, gaps and input, loaded by =optional("machine")= in =hyprla
       hl.dispatch(hl.dsp.window.center())
   end)
 #+end_src
+* packages
+Installed only here: the Jellyfin server and client, and Steam. The shared config keeps Jellyfin's bar button and bind and the Steam window rules, which do nothing where these aren't installed. Saving this file installs them, like =dotfiles.org=; the host check keeps another machine from installing them if it saves this file.
+#+begin_src emacs-lisp :eval yes :results silent
+  (when (equal (system-name) "fibonacci")
+    (system-pkg jellyfin-desktop)
+    (system-pkg jellyfin-server :exe jellyfin)
+    (system-pkg jellyfin-web)
+    (system-pkg steam))
+#+end_src
