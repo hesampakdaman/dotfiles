@@ -697,6 +697,13 @@ Global excludes, referenced by =core.excludesfile=.
           force_default_wallpaper = -1,
           disable_hyprland_logo   = false,
       },
+
+      -- Draw X11 apps at full resolution instead of upscaling them on a
+      -- scaled monitor, which blurs them. Such an app then scales its own
+      -- UI, e.g. Steam with STEAM_FORCE_DESKTOPUI_SCALING (machine.lua).
+      xwayland = {
+          force_zero_scaling = true,
+      },
   })
 
   hl.curve("myBezier", { type = "bezier", points = { { 0.05, 0.9 }, { 0.1, 1.05 } } })

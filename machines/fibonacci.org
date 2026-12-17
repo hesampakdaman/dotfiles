@@ -33,6 +33,11 @@ Monitors, workspaces, gaps and input, loaded by =optional("machine")= in =hyprla
 
   lidToggle()
 
+  -- Steam is an X11 app, which Hyprland doesn't upscale
+  -- (xwayland:force_zero_scaling), so it scales itself to match eDP-1. It
+  -- reads this when it starts. On DP-3 (scale 1) it is a third too large.
+  hl.env("STEAM_FORCE_DESKTOPUI_SCALING", "1.33334")
+
   hl.monitor({
       output = "DP-3", mode = "preferred", position = "auto-right", scale = 1,
   })
