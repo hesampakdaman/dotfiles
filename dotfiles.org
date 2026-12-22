@@ -787,6 +787,7 @@ Alacritty stays installed as a fallback terminal, with its default config.
   -- frame at every login.
   local apps      = {}
   local button_of = {} -- workspace id -> ashell button (Zen for zen)
+  local launcher  = {} -- workspace id -> command started when it's created empty
 
   local function open_app(name)
       local app = apps[name]
@@ -831,13 +832,15 @@ Alacritty stays installed as a fallback terminal, with its default config.
               match     = { class = a.class },
               workspace = tostring(a.workspace),
           })
-          hl.workspace_rule({
-              workspace        = tostring(a.workspace),
-              on_created_empty = a.cmd,
-          })
+          launcher[a.workspace] = a.cmd
       end
       if a.key then hl.bind(mainMod .. " + " .. a.key, app(name)) end
   end
+
+  hl.on("workspace.created", function(ws)
+      local cmd = ws.id and launcher[ws.id]
+      if cmd and ws.is_empty then hl.exec_cmd(cmd) end
+  end)
 
   add_app("emacs",   { cmd = editor,           workspace = 1, key = "A" })
   add_app("claude",  { cmd = "claude-desktop", workspace = 2, key = "C", class = "com.anthropic.Claude" })
