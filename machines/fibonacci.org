@@ -45,6 +45,23 @@ Monitors, workspaces, gaps and input, loaded by =optional("machine")= in =hyprla
   hl.bind(mainMod .. " + X", lidToggle)
   hl.bind("switch:Lid Switch", lidToggle, { locked = true })
 
+  -- Living room TV, matched by description so any port works. It extends
+  -- the desktop when plugged in; SUPER + SHIFT + X toggles mirroring.
+  local tv, tvMirrored = "Samsung Electric Company S90H 0x01000E00", false
+  local setTV = function(mirrored)
+      tvMirrored = mirrored
+      hl.monitor({
+          output = "desc:" .. tv, mode = "3840x2160@60", position = "auto-right",
+          scale = 2, mirror = mirrored and "eDP-1" or "",
+      })
+  end
+
+  setTV(false)
+  hl.on("monitor.added", function(m)
+      if m.description == tv and tvMirrored then setTV(false) end
+  end)
+  hl.bind(mainMod .. " + SHIFT + X", function() setTV(not tvMirrored) end)
+
   --------------------
   ---- WORKSPACES ----
   --------------------
