@@ -1176,19 +1176,21 @@ Alacritty stays installed as a fallback terminal, with its default config.
   }
 #+end_src
 ** hypridle
-| idle    | screen off | lock   | suspend |
-|---------+------------+--------+---------|
-| battery | 3 min      | 5 min  | 10 min  |
-| AC      | 5 min      | 10 min | 30 min  |
+| idle            | screen off | lock   | suspend |
+|-----------------+------------+--------+---------|
+| battery         | 3 min      | 5 min  | 10 min  |
+| AC, 06:00-01:00 | 5 min      | 10 min | never   |
+| AC, 01:00-06:00 | 5 min      | 10 min | 30 min  |
 
-=on-battery= (see [[*on battery][on battery]]) decides which timers act. Suspend goes through =suspend-when-free= (see [[*suspend when free][suspend when free]]), so anything holding a sleep inhibitor, such as a media server streaming to another device, keeps the machine up while the screen still turns off. Idle inhibitors (video players, the ashell toggle, the Foliate window rule) stop all of it.
+=on-battery= (see [[*on battery][on battery]]) decides which screen and lock timers act. Suspend goes through =suspend-when-free= (see [[*suspend when free][suspend when free]]), which applies the suspend column and rechecks it while waiting, so unplugging an idle machine or passing 01:00 takes effect without new activity. Anything holding a sleep inhibitor, such as a media server streaming to another device, keeps the machine up while the screen still turns off. Idle inhibitors (video players, the ashell toggle, the Foliate window rule) stop all of it.
 
-On AC, closing the lid locks instead of suspending (=HandleLidSwitchExternalPower=lock=, installed above), so the machine stays reachable and the AC suspend timer takes over. On battery it still suspends right away.
+On AC, closing the lid locks instead of suspending (=HandleLidSwitchExternalPower=lock=, installed above), so the machine stays reachable and the AC rules above apply. On battery it still suspends right away.
 #+begin_src conf :tangle ~/.config/hypr/hypridle.conf
   general {
       lock_cmd = pidof hyprlock || hyprlock # avoid starting multiple hyprlock instances.
       on_unlock_cmd = emacsclient -e "(hesam-matugen-apply-by-solar)"
-      before_sleep_cmd = loginctl lock-session
+      # Also drop a waiting suspend-when-free, or it could suspend again right after waking.
+      before_sleep_cmd = loginctl lock-session; pkill -f '^/bin/sh [^ ]*/suspend-when-free$'
       after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({action = "on"})'
   }
 
@@ -1229,17 +1231,12 @@ On AC, closing the lid locks instead of suspending (=HandleLidSwitchExternalPowe
       on-timeout = ~/.local/bin/on-battery || loginctl lock-session
   }
 
-  # Suspend: 10 min on battery, 30 on AC. The anchored pattern matches
-  # only the waiting script, not shells or editors that mention its name.
+  # Suspend: suspend-when-free decides when, from 10 min idle onwards. The
+  # anchored pattern matches only the waiting script, not shells or editors
+  # that mention its name.
   listener {
-      timeout = 600
-      on-timeout = ~/.local/bin/on-battery && ~/.local/bin/suspend-when-free
-      on-resume = pkill -f '^/bin/sh [^ ]*/suspend-when-free$'
-  }
-
-  listener {
-      timeout = 1800
-      on-timeout = ~/.local/bin/on-battery || ~/.local/bin/suspend-when-free
+      timeout = 600 # keep in sync with idle= in suspend-when-free.
+      on-timeout = ~/.local/bin/suspend-when-free
       on-resume = pkill -f '^/bin/sh [^ ]*/suspend-when-free$'
   }
 #+end_src
@@ -2107,11 +2104,24 @@ Succeeds when a system battery is present and no charger is connected. Desktops 
   [ "$battery" = yes ]
 #+end_src
 ** suspend when free
-Suspends once nothing holds a =block= sleep inhibitor. hypridle runs it at its suspend timeout and kills it on activity, so a machine that's busy (say, streaming media to another device) stays up and suspends shortly after it's done, without waiting for another full idle period.
+Suspends once nothing holds a =block= sleep inhibitor and the power source allows it: right away on battery, on AC only between 01:00 and 06:00 after 30 minutes idle. hypridle runs it after 10 minutes idle and kills it on activity, so a machine that's busy (say, streaming media to another device) stays up and suspends shortly after it's done, without waiting for another full idle period.
 #+begin_src bash :tangle ~/.local/bin/suspend-when-free :shebang "#!/bin/sh"
-  while busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
-          org.freedesktop.login1.Manager BlockInhibited | grep -q sleep; do
+  idle=600 # seconds idle when hypridle starts this.
+
+  may_suspend() {
+      if ! ~/.local/bin/on-battery; then
+          case $(date +%H) in
+              0[1-5]) [ "$idle" -ge 1800 ] || return 1 ;;
+              *) return 1 ;;
+          esac
+      fi
+      ! busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
+          org.freedesktop.login1.Manager BlockInhibited | grep -q sleep
+  }
+
+  until may_suspend; do
       sleep 30
+      idle=$((idle + 30))
   done
   systemctl suspend-then-hibernate || systemctl suspend # plain suspend where hibernate isn't set up.
 #+end_src
