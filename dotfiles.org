@@ -1995,6 +1995,9 @@ Zen follows the system colour scheme, which darkman publishes through the portal
   user_pref("zen.view.window.scheme", 2);
   user_pref("browser.theme.toolbar-theme", 2);
   user_pref("browser.theme.content-theme", 2);
+
+  // No Developer Mode toolbar on localhost (also hides the split view toolbar)
+  user_pref("zen.browser-toolbar.enabled", false);
 #+end_src
 ** profiles
 Profile directories have a random name per machine, so we can't tangle into them. Instead every profile listed in =profiles.ini= gets a =user.js= symlink to the file above. Zen keeps its profiles in =~/.zen=, or in =~/.config/zen= in newer versions. A profile's own =user.js= is left alone, with a warning.
